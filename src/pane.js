@@ -482,6 +482,22 @@ export class Pane {
         pin.addEventListener('mousedown', (e) => e.stopPropagation());
         pin.addEventListener('click', (e) => { e.stopPropagation(); this.openNotePopup(v, a); });
         notes.append(pin);
+      } else if (a.type === 'cover') {
+        const shown = this.revealed && this.revealed.has(a.id);
+        for (const r0 of a.rects) {
+          const r = pdfjsLib.Util.normalizeRect(vp.convertToViewportRectangle(r0));
+          const card = el('div', { class: 'cover' + (shown ? ' shown' : ''), 'data-id': a.id, title: shown ? 'Click to hide again' : 'Click to reveal',
+            style: { left: (r[0] - 1) + 'px', top: (r[1] - 1) + 'px', width: (r[2] - r[0] + 2) + 'px', height: (r[3] - r[1] + 2) + 'px' } });
+          card.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
+          card.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); });
+          card.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (this.app.tool === 'eraser') { this.doc.removeAnnotation(a.id); return; }
+            this.toggleCover(a.id);
+          });
+          card.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); this.openCoverMenu(a, e.clientX, e.clientY); });
+          notes.append(card);
+        }
       } else if (a.type === 'freetext') {
         const r = pdfjsLib.Util.normalizeRect(vp.convertToViewportRectangle(a.rect));
         notes.append(el('div', { style: { position: 'absolute', left: r[0] + 'px', top: r[1] + 'px', width: (r[2] - r[0]) + 'px', fontSize: (a.size || 12) * s + 'px', color, whiteSpace: 'pre-wrap', pointerEvents: 'none' } }, a.text));
@@ -561,6 +577,13 @@ export class Pane {
       const [px, py] = v.vp.convertToPdfPoint(x - 11, y - 11);
       const a = this.doc.addAnnotation({ type: 'note', page: v.i, x: px, y: py, text: '', color: hexToRgb(this.app.noteColor) });
       setTimeout(() => this.openNotePopup(this.views[v.i], a, true), 30);
+    } else if (tool === 'cover') {
+      e.preventDefault();
+      this.dragRect(v, e, local, (r) => {
+        if (r.w < 6 || r.h < 4) return;
+        const a1 = v.vp.convertToPdfPoint(r.x, r.y), b1 = v.vp.convertToPdfPoint(r.x + r.w, r.y + r.h);
+        this.doc.addAnnotation({ type: 'cover', page: v.i, rects: [[Math.min(a1[0], b1[0]), Math.min(a1[1], b1[1]), Math.max(a1[0], b1[0]), Math.max(a1[1], b1[1])]], color: [1, 1, 1] });
+      });
     } else if (tool === 'snap') {
       e.preventDefault();
       this.dragRect(v, e, local, async (r) => {
@@ -619,7 +642,7 @@ export class Pane {
     const sel = window.getSelection();
     const hasSel = sel && !sel.isCollapsed && this.root.contains(sel.anchorNode);
     if (hasSel) {
-      if (tool === 'highlight' || tool === 'underline' || tool === 'strike') {
+      if (tool === 'highlight' || tool === 'underline' || tool === 'strike' || tool === 'cover') {
         this.annotateSelection(tool, this.app.highlightColor);
         sel.removeAllRanges();
       } else if (tool === 'select') {
@@ -669,10 +692,33 @@ export class Pane {
     let first = null;
     for (const [page, rects] of r.byPage) {
       if (!rects.length) continue;
-      const a = this.doc.addAnnotation({ type, page, rects, color: hexToRgb(colorHex), opacity: type === 'highlight' ? 0.4 : 1, text: r.text, note: note || '' });
+      const a = type === 'cover'
+        ? this.doc.addAnnotation({ type, page, rects, color: [1, 1, 1], text: r.text })
+        : this.doc.addAnnotation({ type, page, rects, color: hexToRgb(colorHex), opacity: type === 'highlight' ? 0.4 : 1, text: r.text, note: note || '' });
       first ||= a;
     }
     return first;
+  }
+
+  // ---------- study mode: hidden cards ----------
+  toggleCover(id, show) {
+    this.revealed ||= new Set();
+    const on = show != null ? show : !this.revealed.has(id);
+    if (on) this.revealed.add(id); else this.revealed.delete(id);
+    for (const c of this.root.querySelectorAll(`.cover[data-id="${id}"]`)) { c.classList.toggle('shown', on); c.title = on ? 'Click to hide again' : 'Click to reveal'; }
+  }
+  setAllCovers(show) {
+    for (const a of this.doc.annotations) if (a.type === 'cover') this.toggleCover(a.id, show);
+  }
+  openCoverMenu(a, x, y) {
+    this.app.closePopups();
+    const pop = el('div', { class: 'sel-pop', style: { left: x + 'px', top: (y + 8) + 'px' } },
+      el('button', { onclick: () => { this.toggleCover(a.id); close(); } }, this.revealed && this.revealed.has(a.id) ? 'Hide' : 'Reveal'),
+      el('button', { onclick: () => { this.doc.removeAnnotation(a.id); close(); } }, 'Delete card'));
+    const close = () => { pop.remove(); document.removeEventListener('mousedown', away, true); };
+    const away = (e) => { if (!pop.contains(e.target)) close(); };
+    document.addEventListener('mousedown', away, true);
+    document.body.append(pop);
   }
 
   openNotePopup(v, a, isNew) {
@@ -927,6 +973,8 @@ export function hitTest(annots, page, px, py, tol, markupOnly = false) {
     if (a.page !== page) continue;
     if (a.type === 'highlight' || a.type === 'underline' || a.type === 'strike') {
       for (const r of a.rects) if (px >= r[0] - tol && px <= r[2] + tol && py >= r[1] - tol && py <= r[3] + tol) return a;
+    } else if (a.type === 'cover' && !markupOnly) {
+      for (const r of a.rects) if (px >= r[0] && px <= r[2] && py >= r[1] && py <= r[3]) return a;
     } else if (a.type === 'ink' && !markupOnly) {
       const w = (a.width || 1.5) / 2 + tol;
       for (const path of a.paths) {

@@ -20,6 +20,7 @@ const READ_TOOLS = [
   ['marker', '🖍', 'Marker (M)', 'm'],
   ['eraser', '⌫', 'Eraser (E)', 'e'],
   ['note', '🗨', 'Sticky note (N)', 'n'],
+  ['cover', '▭', 'Study: hide text under a white card (C). Drag a box, or select text and press ▭. Click a card to reveal / hide it.', 'c'],
   ['snap', '⛶', 'Snapshot region to clipboard (X)', 'x']
 ];
 const EDIT_TOOLS = [
@@ -241,6 +242,10 @@ class App {
         tb.append(w);
       } else if (t === 'marker') tb.append(...swatches(HL_COLORS, this.markerColor, c => { this.markerColor = c; this.setSettings({ markerColor: c }); }));
       else if (t === 'note') tb.append(...swatches(HL_COLORS, this.noteColor, c => { this.noteColor = c; }));
+      else if (t === 'cover') {
+        tb.append(el('button', { title: 'Reveal every card in this document', onclick: () => this.active && this.active.setAllCovers(true) }, 'Show all'),
+          el('button', { title: 'Hide every card again', onclick: () => this.active && this.active.setAllCovers(false) }, 'Hide all'));
+      }
       tb.append(el('div', { class: 'sep' }));
       tb.append(el('button', { class: this.active && this.active.ruler ? 'on' : '', title: 'Reading ruler', onclick: () => { if (this.active) { this.active.setRuler(!this.active.ruler); this.renderToolbar(); } } }, '☰'));
       tb.append(el('button', { title: 'Find (Ctrl+F)', onclick: () => this.openFind() }, '🔍'));
@@ -513,7 +518,7 @@ class App {
     const mk = (type, label, title) => el('button', { title, onclick: () => { pane.annotateSelection(type, this.highlightColor); window.getSelection().removeAllRanges(); this.closeSelPop(); } }, label);
     const pop = el('div', { class: 'sel-pop', style: { left: x + 'px', top: (y + 12) + 'px' } },
       ...HL_COLORS.slice(0, 5).map(c => el('span', { class: 'swatch', style: { background: c }, title: 'Highlight', onclick: () => { pane.annotateSelection('highlight', c); window.getSelection().removeAllRanges(); this.closeSelPop(); } })),
-      mk('underline', 'U̲', 'Underline'), mk('strike', 'S̶', 'Strike-through'),
+      mk('underline', 'U̲', 'Underline'), mk('strike', 'S̶', 'Strike-through'), mk('cover', '▭', 'Hide for self-testing (click the card to reveal)'),
       el('button', { title: 'Highlight + note', onclick: async () => {
         const text = window.getSelection().toString();
         const a = pane.annotateSelection('highlight', this.highlightColor);
