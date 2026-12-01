@@ -211,7 +211,7 @@ export class Sidebar {
   // ---------- notes & highlights ----------
   renderNotes() {
     const doc = this.doc;
-    const items = doc.annotations.filter(a => a.type !== 'ink' || true).slice().sort((a, b) => a.page - b.page || (b.rects?.[0]?.[3] ?? b.y ?? 0) - (a.rects?.[0]?.[3] ?? a.y ?? 0));
+    const items = doc.annotations.filter(a => a.type !== 'cover').slice().sort((a, b) => a.page - b.page || (b.rects?.[0]?.[3] ?? b.y ?? 0) - (a.rects?.[0]?.[3] ?? a.y ?? 0));
     const filter = this.notesFilter || 'all';
     const bar = el('div', { class: 'side-actions' },
       ...[['all', 'All'], ['note', 'Notes'], ['highlight', 'Highlights'], ['ink', 'Drawings']].map(([k, l]) =>
@@ -247,7 +247,7 @@ export class Sidebar {
     const items = doc.annotations.slice().sort((a, b) => a.page - b.page);
     let lastPage = -1;
     for (const a of items) {
-      if (a.type === 'ink') continue;
+      if (a.type === 'ink' || a.type === 'cover') continue;
       if (a.page !== lastPage) { lines.push(`## Page ${a.page + 1}`, ''); lastPage = a.page; }
       if (a.type === 'note' || a.type === 'freetext') lines.push(`- 📝 ${(a.text || '').replace(/\n/g, '\n  ')}`);
       else { lines.push(`- > ${a.text || ''}`); if (a.note) lines.push(`  - ${a.note}`); }

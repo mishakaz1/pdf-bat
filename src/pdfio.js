@@ -42,7 +42,7 @@ export async function extractAnnotations(bytes) {
       const d = ctx.lookup(ref);
       if (!(d instanceof PDFDict)) { keep.push(ref); continue; }
       const sub = nameOf(d.get(PDFName.of('Subtype')));
-      if (!MANAGED_SET.has(sub)) { keep.push(ref); continue; }
+      if (!MANAGED_SET.has(sub) && !isCover(d, sub)) { keep.push(ref); continue; }
       const popup = d.get(PDFName.of('Popup'));
       if (popup instanceof PDFRef) removeRefs.add(popup.toString());
       const a = parseAnnot(d, sub, pi);
@@ -66,6 +66,12 @@ export async function extractAnnotations(bytes) {
   if (!stripped) return { annotations: [], cleanBytes: null };
   const cleanBytes = await doc.save({ useObjectStreams: false });
   return { annotations: out, cleanBytes };
+}
+
+// Study-mode covers are Square annotations marked as ours; other viewers show only a dashed outline.
+const COVER_SUBJ = 'PDF-Bat study cover';
+function isCover(d, sub) {
+  return sub === 'Square' && text(d.lookup(PDFName.of('Subj'))) === COVER_SUBJ && text(d.lookup(PDFName.of('NM'))).startsWith('pdfbat-');
 }
 
 function parseAnnot(d, sub, page) {
@@ -105,6 +111,13 @@ function parseAnnot(d, sub, page) {
     let width = 1.5;
     if (bs instanceof PDFDict && bs.lookup(PDFName.of('W'))) width = num(bs.lookup(PDFName.of('W')));
     return { id, type: 'ink', page, paths, color: col, width, opacity, created };
+  }
+  if (sub === 'Square') {
+    const flat = nums(d.lookup(PDFName.of('PDFBatRects')));
+    const rects = [];
+    for (let i = 0; i + 3 < flat.length; i += 4) rects.push(normRect(flat.slice(i, i + 4)));
+    if (!rects.length && rect.length === 4) rects.push(normRect(rect));
+    return { id, type: 'cover', page, rects, color: col, text: contents, created };
   }
   if (sub === 'Text') {
     return { id, type: 'note', page, x: rect[0] || 0, y: rect[3] || 0, text: contents, color: col, created };
@@ -181,6 +194,14 @@ export async function writeAnnotations(cleanBytes, annotations, extraDoc) {
       const op = a.opacity ?? 1;
       const ap = apStream(ctx, rect, content, { CA: op, ca: op });
       dict = Object.assign(base, { Subtype: 'Ink', Rect: rect, InkList: a.paths.map(p => p.flat()), BS: { W: w, S: 'S' }, CA: op, AP: { N: ap } });
+    } else if (a.type === 'cover') {
+      if (!a.rects || !a.rects.length) continue;
+      const rect = bounds(a.rects, 1);
+      let content = '0.55 0.55 0.55 RG 0.6 w [3 2] 0 d\n';
+      for (const r of a.rects) content += `${f(r[0])} ${f(r[1])} ${f(r[2] - r[0])} ${f(r[3] - r[1])} re S\n`;
+      const ap = apStream(ctx, rect, content);
+      dict = Object.assign(base, { Subtype: 'Square', Subj: PDFHexString.fromText(COVER_SUBJ), Rect: rect, PDFBatRects: a.rects.flat(), BS: { W: 0.6, S: 'D', D: [3, 2] }, AP: { N: ap } });
+      if (a.text) dict.Contents = PDFHexString.fromText(a.text);
     } else if (a.type === 'note') {
       dict = Object.assign(base, { Subtype: 'Text', Rect: [a.x, a.y - 20, a.x + 20, a.y], Name: 'Comment', Open: false, Contents: PDFHexString.fromText(a.text || '') });
     } else if (a.type === 'freetext') {

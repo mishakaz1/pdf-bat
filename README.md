@@ -22,6 +22,12 @@ Installers for every version are on the [Releases](../../releases) page.
 - Ctrl+P quick open of recent files; search in Contents and Notes.
 - Snapshot a region to the clipboard, reading ruler, dark pages (inverted) for night reading, dark/light theme.
 
+### Study mode
+
+Press **C** (▭ tool) and drag a box, or select text and press ▭ in the popup: the text is hidden
+under a white card. Click a card to reveal it, click again to hide. *Show all* / *Hide all* in the
+toolbar. Cards are saved in the PDF (as dashed-outline Square annotations) and reopen hidden.
+
 ## Edit mode
 
 - Add text (Unicode, incl. Cyrillic), images, rectangles, lines, arrows, whiteout.

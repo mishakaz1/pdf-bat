@@ -94,10 +94,10 @@ body.dropping #workspace{outline:3px dashed var(--accent);outline-offset:-8px}
 .page .bookmark-flag{position:absolute;top:-2px;right:14px;width:14px;height:22px;background:var(--danger);clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%);z-index:8}
 
 /* tool modes */
-.tool-pen .inputLayer,.tool-eraser .inputLayer,.tool-note .inputLayer,.tool-snap .inputLayer,.tool-box .inputLayer{display:block}
+.tool-pen .inputLayer,.tool-cover .inputLayer,.tool-eraser .inputLayer,.tool-note .inputLayer,.tool-snap .inputLayer,.tool-box .inputLayer{display:block}
 .tool-pen .inputLayer{cursor:crosshair}
 .tool-note .inputLayer{cursor:copy}
-.tool-snap .inputLayer,.tool-box .inputLayer{cursor:crosshair}
+.tool-snap .inputLayer,.tool-box .inputLayer,.tool-cover .inputLayer{cursor:crosshair}
 .tool-eraser .inputLayer{cursor:cell}
 .tool-eraser svg.anno .hit{pointer-events:stroke}
 .tool-eraser svg.anno rect.hit{pointer-events:fill}
@@ -232,3 +232,8 @@ body.dropping #workspace{outline:3px dashed var(--accent);outline-offset:-8px}
 .cv-bar{height:6px;border-radius:3px;background:var(--line,#ddd);overflow:hidden}
 .cv-fill{height:100%;width:0;background:var(--accent);transition:width .2s}
 .welcome .hint,#welcome .hint{font-size:12px;color:var(--fg3);max-width:420px;margin:6px auto 0}
+/* study mode: hidden cards */
+.page .cover{position:absolute;pointer-events:auto;cursor:pointer;background:var(--cover-bg,#fff);border:1px dashed #b9bcc2;border-radius:3px;box-shadow:0 0 0 1px rgba(255,255,255,.6) inset;transition:background-color .15s,border-color .15s}
+.page .cover:hover{border-color:var(--accent)}
+.page .cover.shown{background:transparent;border-color:rgba(59,108,246,.55);box-shadow:none}
+.dark-pages .page .cover{--cover-bg:#1e1f22;border-color:#4a4d55}
