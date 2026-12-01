@@ -9,4 +9,6 @@
 - Right-click a card → Delete; the eraser deletes cards too.
 - Cards are saved inside the PDF and are hidden again every time you open the file. Other PDF viewers show them only as a thin dashed outline, so the PDF stays readable elsewhere.
 
+**Also:** the Contents panel now also cleans up bookmarks stored inside a PDF by scanning/OCR software (lines like "~ш Аг" are dropped, real chapters stay).
+
 Updates itself on Windows and on macOS 0.4.2+.

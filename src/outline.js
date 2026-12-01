@@ -14,11 +14,24 @@ async function build(doc, onProgress) {
   let raw = null;
   try { raw = await doc.pdf.getOutline(); } catch (_) {}
   if (raw && raw.length) {
-    const items = await convert(doc.pdf, raw, 0);
+    // bookmarks made by OCR software can be junk too ("~ш Аг"): drop entries that are not real titles
+    const items = pruneJunk(await convert(doc.pdf, raw, 0));
     if (countItems(items) > 0) return { source: 'bookmarks', items };
   }
   const items = await detectHeadings(doc, onProgress);
   return { source: 'detected', items };
+}
+
+export function pruneJunk(items) {
+  const out = [];
+  for (const it of items) {
+    const children = pruneJunk(it.children || []);
+    const t = it.title || '';
+    const ok = t.length <= 150 && plausibleTitle(t, KEYWORD.test(t), NUMBERED.test(t));
+    if (ok) out.push(Object.assign({}, it, { children }));
+    else out.push(...children); // a junk parent's real children move up one level
+  }
+  return out;
 }
 
 function countItems(items) { return items.reduce((n, it) => n + 1 + countItems(it.children), 0); }
@@ -36,7 +49,7 @@ async function convert(pdf, nodes, depth) {
 }
 
 // ---- heuristic detection ----
-const KEYWORD = /^(chapter|part|section|appendix|lecture|lesson|розділ|частина|глава|додаток|лекція|тема|параграф|§)\s*[\dIVXLCDMivxlcdmА-ЯA-Z]*/i;
+const KEYWORD = /^(chapter|part|section|appendix|lecture|lesson|problem|розділ|частина|глава|додаток|лекція|тема|параграф|задача|раздел|часть|приложение|лекция|§)\s*[\dIVXLCDMivxlcdmА-ЯA-Z]*/i;
 const NUMBERED = /^(\d{1,2}(\.\d{1,2}){0,3}\.?|[IVXLC]{1,6}\.|[A-Z]\.)\s+\S/;
 
 async function detectHeadings(doc, onProgress) {

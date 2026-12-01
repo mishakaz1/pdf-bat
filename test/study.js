@@ -90,6 +90,15 @@ const SHOTS = path.join(__dirname, 'shots');
   const card = await win.locator('.page[data-page="0"] .cover').first().boundingBox();
   await win.mouse.click(card.x + card.width / 2, card.y + card.height / 2);
   check((await win.evaluate(() => app.active.doc.annotations.filter(a => a.type === 'cover').length)) === 1, 'eraser deletes a card');
+  // OCR junk in a PDF's own bookmarks is dropped; real titles (and children of junk) stay
+  const pruned = await win.evaluate(async () => {
+    const { pruneJunk } = await import('./outline.js');
+    const T = (title, children = []) => ({ title, children });
+    const r = pruneJunk([T('XXI Международная олимпиада', [T('1989 г., Польша'), T('~ш Аг')]), T("I t H E )' 6{x)\\ ш", [T('Задача 5')]), T('Глава 2')]);
+    const flat = (l) => l.flatMap(x => [x.title, ...flat(x.children)]);
+    return flat(r).join(' | ');
+  });
+  check(pruned === 'XXI Международная олимпиада | 1989 г., Польша | Задача 5 | Глава 2', 'junk bookmarks removed: ' + pruned);
   check(errors.length === 0, 'no renderer errors ' + errors.join('; '));
   await app.close();
   console.log('   (electron exited)');
